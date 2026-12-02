@@ -1,0 +1,22 @@
+# Personal files: settings, logs, shortcuts, backups
+*.json
+*.log
+*.lnk
+*.bak
+
+# Personal data the app creates while running (config, manifests, undo log, trash)
+data/
+MANIFEST_*_DATA.txt
+
+# Old copies kept on the PC
+old-source/
+
+# Build and Python leftovers
+__pycache__/
+*.pyc
+.pytest_cache/
+build/
+dist/
+*.spec
+*.exe
+.venv/

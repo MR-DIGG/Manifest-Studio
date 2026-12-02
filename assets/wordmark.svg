@@ -1,0 +1,23 @@
+<svg width="560" height="160" viewBox="0 0 560 160" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="manifold wordmark">
+  <title>manifold</title>
+  <desc>The manifold logo: the converging-streams icon followed by the lowercase monospace wordmark.</desc>
+
+  <rect x="0" y="0" width="560" height="160" fill="none"/>
+
+  <g transform="translate(20,28) scale(0.2)">
+    <rect x="0" y="0" width="512" height="512" rx="112" fill="#0d1117"/>
+    <g fill="none" stroke="#2f9bff" stroke-width="22" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M120 152 H210 Q256 152 256 198 V314 Q256 360 302 360 H392" opacity="0.55"/>
+      <path d="M120 256 H392"/>
+      <path d="M120 360 H210 Q256 360 256 314 V198 Q256 152 302 152 H392" opacity="0.55"/>
+    </g>
+    <circle cx="120" cy="152" r="20" fill="#2f9bff"/>
+    <circle cx="120" cy="256" r="20" fill="#2f9bff"/>
+    <circle cx="120" cy="360" r="20" fill="#2f9bff"/>
+    <circle cx="256" cy="256" r="34" fill="#0d1117" stroke="#2f9bff" stroke-width="22"/>
+    <circle cx="392" cy="256" r="26" fill="#9cd0ff"/>
+  </g>
+
+  <text x="150" y="102" font-family="'Cascadia Code','JetBrains Mono','SFMono-Regular',Consolas,monospace"
+        font-size="68" letter-spacing="2" fill="#e6edf3">manifold</text>
+</svg>

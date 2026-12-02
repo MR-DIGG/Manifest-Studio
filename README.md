@@ -1,0 +1,76 @@
+# File Manager — Manifest Studio
+
+A Windows desktop tool that tracks any number of directories, exports their
+contents to a single editable CSV "manifest," and safely applies renames, moves,
+and deletes — with dry-run preview, a recoverable trash, and full undo.
+
+## Run it
+
+Requires Python 3.10+ (Tkinter ships with the standard Windows installer).
+
+```
+python main.py
+```
+
+No third-party packages are needed.
+
+## How it works
+
+1. **Add directories** in the left sidebar (as many as you want).
+2. **Scan & Refresh** — walks every tracked folder and writes `data/manifest.csv`
+   (one row per file, across all directories combined).
+3. **Stage actions** — either:
+   - in the app: double-click a row's *Action*, *New name*, or *Move to* cell,
+     or select rows and use the bulk buttons (Mark DELETE, Move to…, Find &
+     Replace…), or
+   - in the CSV directly (or via Claude), following `data/INSTRUCTIONS.txt`.
+4. **Preview (dry-run)** — validates everything and lists exactly what will
+   happen, flagging collisions, missing files, illegal names, and stale rows.
+   Nothing changes yet.
+5. **Execute** — applies the actions and journals them.
+6. **Undo last** — reverses the most recent batch. Deletes go to `data/.trash/`
+   and are restored on undo.
+
+## Project layout
+
+```
+main.py              entry point (launches the GUI)
+app/                 engine (no GUI dependency)
+  paths.py           where data files live
+  models.py          FileEntry + planning models
+  config.py          tracked directories + options
+  scanner.py         directories -> manifest
+  manifest.py        CSV read/write
+  executor.py        validate (dry-run) + execute
+  undo.py            rollback journal
+gui/                 Tkinter UI
+  theme.py           palette + ttk styling
+  app_window.py      the manifest browser window
+data/                generated at runtime
+  manifest.csv, config.json, undo_log.json, INSTRUCTIONS.txt, .trash/
+tests/
+  test_engine.py     scan -> plan -> execute -> undo, in a temp sandbox
+```
+
+## Tests
+
+```
+python tests/test_engine.py
+```
+
+Runs an end-to-end check (scan, dry-run, rename/move/delete, collision
+detection, and undo) inside a temporary folder — it never touches real files.
+
+## Safety notes
+
+- Blank action = do nothing, so an unedited manifest changes nothing.
+- Deletes are recoverable (moved to `data/.trash/`), not erased.
+- Every executed batch can be undone.
+- The dry-run blocks execution if any fatal problem is found.
+
+## Ready-to-run exe
+
+Every change pushed to `main` is built automatically on GitHub into a single
+`ManifestStudio.exe` (assets and icon bundled), started once to check it
+launches, and published as the newest release. Put the exe in any folder: it
+keeps its settings and history in a `data/` folder next to itself.
