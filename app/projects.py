@@ -10,6 +10,11 @@ renamed or moved outside the app:
   are the volume serial number and the NTFS file ID, which survive a rename or
   a move within the same drive).
 
+Projects nest without a depth limit: each project may have one parent project
+(``parent_id``), so projects form a tree.  A parent shows its own files plus
+every file of the projects inside it (``ProjectStore.all_links``).  Loops are
+refused.
+
 Each project is one JSON file in ``data/projects/<id>.json``.  This module has
 no GUI dependency.
 """
@@ -100,6 +105,7 @@ class Project:
     groups: list[str] = field(default_factory=list)
     links: list[Link] = field(default_factory=list)
     created: float = field(default_factory=time.time)
+    parent_id: str = ""  # "" = a top-level project
 
     # ----- links -------------------------------------------------------
     def find(self, path: str | os.PathLike) -> Link | None:
@@ -171,6 +177,7 @@ class Project:
             groups=[str(g) for g in d.get("groups", [])],
             links=[Link.from_dict(x) for x in d.get("links", [])],
             created=float(d.get("created", 0) or 0),
+            parent_id=str(d.get("parent_id", "") or ""),
         )
 
 
@@ -295,6 +302,11 @@ class ProjectStore:
             except (OSError, ValueError, TypeError, AttributeError):
                 continue  # a damaged file is skipped, not fatal
         self.projects.sort(key=lambda p: p.created)
+        # a parent that no longer exists (or a damaged loop) -> top level
+        ids = {p.id for p in self.projects}
+        for p in self.projects:
+            if p.parent_id and (p.parent_id not in ids or p.id in self._ancestor_ids(p.parent_id)):
+                p.parent_id = ""
 
     def save(self, project: Project) -> None:
         target = self._file(project)
@@ -305,22 +317,110 @@ class ProjectStore:
     def get(self, project_id: str) -> Project | None:
         return next((p for p in self.projects if p.id == project_id), None)
 
-    def create(self, name: str, color: str | None = None) -> Project:
+    def create(self, name: str, color: str | None = None, parent: Project | None = None) -> Project:
         name = name.strip() or "Untitled"
         if color is None:
             color = DEFAULT_COLORS[len(self.projects) % len(DEFAULT_COLORS)]
-        project = Project(name=name, color=color)
+        project = Project(name=name, color=color, parent_id=parent.id if parent else "")
         self.projects.append(project)
         self.save(project)
         return project
 
-    def delete(self, project: Project) -> None:
-        """Delete the project (its list of links).  Linked files are untouched."""
+    def delete(self, project: Project, with_children: bool = False) -> None:
+        """Delete the project (its list of links).  Linked files are untouched.
+
+        Projects inside it move up one level to its parent, unless
+        ``with_children`` is true, in which case the whole branch is deleted."""
+        kids = self.children(project)
+        if with_children:
+            for kid in kids:
+                self.delete(kid, with_children=True)
+        else:
+            for kid in kids:
+                kid.parent_id = project.parent_id
+                self.save(kid)
         self.projects = [p for p in self.projects if p.id != project.id]
         try:
             self._file(project).unlink()
         except FileNotFoundError:
             pass
+
+    # ----- nesting ---------------------------------------------------------
+    def _ancestor_ids(self, project_id: str) -> list[str]:
+        """Ids from ``project_id`` up to the top, stopping safely at a loop."""
+        out, seen, cur = [], set(), project_id
+        while cur and cur not in seen:
+            seen.add(cur)
+            out.append(cur)
+            nxt = self.get(cur)
+            cur = nxt.parent_id if nxt else ""
+        return out
+
+    def parent(self, project: Project) -> Project | None:
+        return self.get(project.parent_id) if project.parent_id else None
+
+    def ancestors(self, project: Project) -> list[Project]:
+        """Parent, grandparent, ... up to the top (nearest first)."""
+        ids = self._ancestor_ids(project.parent_id) if project.parent_id else []
+        return [p for p in (self.get(i) for i in ids) if p]
+
+    def path_of(self, project: Project) -> list[Project]:
+        """Breadcrumb from the top-level project down to ``project``."""
+        return list(reversed(self.ancestors(project))) + [project]
+
+    def roots(self) -> list[Project]:
+        return [p for p in self.projects if not p.parent_id]
+
+    def children(self, project: Project) -> list[Project]:
+        return [p for p in self.projects if p.parent_id == project.id]
+
+    def descendants(self, project: Project) -> list[Project]:
+        """Every project inside ``project``, at any depth (depth-first)."""
+        out, stack = [], list(reversed(self.children(project)))
+        while stack:
+            p = stack.pop()
+            out.append(p)
+            stack.extend(reversed(self.children(p)))
+        return out
+
+    def can_nest(self, child: Project, parent: Project | None) -> bool:
+        """False if putting ``child`` inside ``parent`` would make a loop."""
+        if parent is None:
+            return True
+        return child.id not in self._ancestor_ids(parent.id)
+
+    def set_parent(self, child: Project, parent: Project | None) -> None:
+        """Move ``child`` (with everything inside it) into ``parent``;
+        ``None`` makes it top-level.  Raises ValueError on a loop."""
+        if not self.can_nest(child, parent):
+            raise ValueError(f"Can't put {child.name!r} inside itself or one of its own sub-projects.")
+        child.parent_id = parent.id if parent else ""
+        self.save(child)
+
+    def wrap(self, projects_: list[Project], name: str, color: str | None = None) -> Project:
+        """Create a new project and put the given projects inside it.
+        The new project takes the place of the first one in the tree, so
+        wrapping always works upward without limit."""
+        if not projects_:
+            raise ValueError("Pick at least one project to wrap.")
+        home = self.parent(projects_[0])
+        outer = self.create(name, color, parent=home)
+        for p in projects_:
+            self.set_parent(p, outer)
+        return outer
+
+    def all_links(self, project: Project) -> list[tuple[Project, Link]]:
+        """The project's own links plus those of every project inside it,
+        as (owning project, link).  A file linked in several places in the
+        branch appears once, under the nearest (highest) project."""
+        seen, out = set(), []
+        for p in [project] + self.descendants(project):
+            for link in p.links:
+                key = norm_path(link.path)
+                if key not in seen:
+                    seen.add(key)
+                    out.append((p, link))
+        return out
 
     def projects_with(self, path: str | os.PathLike) -> list[Project]:
         return [p for p in self.projects if p.find(path)]

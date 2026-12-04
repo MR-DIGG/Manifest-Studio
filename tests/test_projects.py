@@ -151,6 +151,73 @@ def test_damaged_file_is_skipped() -> None:
         print("✓ a damaged project file does not stop the others loading")
 
 
+def test_nesting_wrap_and_rollup() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        f1 = _touch(root / "a.mp4", "1")
+        f2 = _touch(root / "b.pdf", "22")
+        f3 = _touch(root / "c.jpg", "333")
+        store = ProjectStore(root / "projects")
+        film, photos = store.create("Film"), store.create("Photos")
+        film.add(f1)
+        photos.add_many([f2, f3])
+        film.add(f2)  # same file in two sub-projects
+        for p in (film, photos):
+            store.save(p)
+
+        # wrap two projects into a new one, then wrap that again: no limit
+        wedding = store.wrap([film, photos], "Wedding")
+        life = store.wrap([wedding], "Life")
+        for _ in range(50):
+            life = store.wrap([life], "Level")
+        assert [p.name for p in store.roots()] == ["Level"]
+        assert len(store.ancestors(film)) == 52
+
+        reloaded = ProjectStore(root / "projects")
+        w = next(p for p in reloaded.projects if p.name == "Wedding")
+        assert sorted(c.name for c in reloaded.children(w)) == ["Film", "Photos"]
+        names = sorted(l.name for _, l in reloaded.all_links(w))
+        assert names == ["a.mp4", "b.pdf", "c.jpg"], names  # b.pdf once
+        film2 = next(p for p in reloaded.projects if p.name == "Film")
+        crumb = [p.name for p in reloaded.path_of(film2)]
+        assert crumb[-3:] == ["Life", "Wedding", "Film"] and len(crumb) == 53
+        print("✓ projects nest without limit and roll files up")
+
+
+def test_no_loops_and_delete_keeps_children() -> None:
+    with tempfile.TemporaryDirectory() as tmp:
+        root = Path(tmp)
+        f = _touch(root / "a.txt")
+        store = ProjectStore(root / "projects")
+        top = store.create("Top")
+        mid = store.create("Mid", parent=top)
+        leaf = store.create("Leaf", parent=mid)
+        leaf.add(f)
+        store.save(leaf)
+        for bad_parent in (top, mid, leaf):
+            try:
+                store.set_parent(top, bad_parent)
+            except ValueError:
+                pass
+            else:
+                raise AssertionError("a loop was allowed")
+        assert store.can_nest(leaf, top) and not store.can_nest(mid, leaf)
+
+        store.delete(mid)  # Leaf moves up to Top
+        assert store.parent(leaf) is top and f.exists()
+        store.delete(top, with_children=True)
+        assert not store.projects and f.exists()
+
+        # a hand-edited loop on disk is broken on load instead of hanging
+        a, b = store.create("A"), store.create("B")
+        a.parent_id, b.parent_id = b.id, a.id
+        store.save(a)
+        store.save(b)
+        again = ProjectStore(root / "projects")
+        assert again.roots(), "a loop must not hide every project"
+        print("✓ loops are refused and deleting a parent keeps its sub-projects")
+
+
 def run() -> None:
     test_create_link_save_reload()
     test_remove_and_delete_leave_files()
@@ -159,6 +226,8 @@ def run() -> None:
     test_manual_relink_and_unfound()
     test_rename_inside_app_updates_all_projects()
     test_damaged_file_is_skipped()
+    test_nesting_wrap_and_rollup()
+    test_no_loops_and_delete_keeps_children()
     print("All project tests passed.")
 
 

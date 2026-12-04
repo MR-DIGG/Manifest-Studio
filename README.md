@@ -40,6 +40,10 @@ renames and moves (they remember the file's Windows file ID), and missing
 files are flagged and can be found again or relinked by hand. Projects are
 stored as one JSON file each in `data/projects/`.
 
+Projects nest without limit: any project can sit inside another, and several
+projects can be wrapped into a new parent. A parent shows its own files plus
+all the files of the projects inside it.
+
 The engine is in `app/projects.py` (tests: `tests/test_projects.py`); the new
 window follows in later steps.
 
