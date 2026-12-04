@@ -29,16 +29,18 @@ ISOLATED_PATH = DATA_DIR / "isolated.json"  # legacy (isolated tab removed)
 UNDO_LOG_PATH = DATA_DIR / "undo_log.json"
 TRASH_DIR = DATA_DIR / ".trash"
 SECTIONS_DIR = DATA_DIR / "sections"
+PROJECTS_DIR = DATA_DIR / "projects"  # one JSON file per project
 
 # Characters not allowed in a section's CSV filename.
 _UNSAFE = set('\\/:*?"<>| ')
 
 
 def ensure_data_dirs() -> None:
-    """Create the data, trash, and sections directories if they don't exist."""
+    """Create the data, trash, sections and projects directories if they don't exist."""
     DATA_DIR.mkdir(parents=True, exist_ok=True)
     TRASH_DIR.mkdir(parents=True, exist_ok=True)
     SECTIONS_DIR.mkdir(parents=True, exist_ok=True)
+    PROJECTS_DIR.mkdir(parents=True, exist_ok=True)
 
 
 def slugify_section(name: str) -> str:

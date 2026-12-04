@@ -1,7 +1,7 @@
 """Main window — split into a live browser and a command-execution side.
 
 Live side:   rename (edit the Name cell) and delete (button / Del key) happen
-             IMMEDIATELY. Delete is permanent and asks once to confirm.
+             IMMEDIATELY. Delete sends files to the Recycle Bin after one confirm.
 Command side: one big EXECUTE button runs data/commands.txt (edited outside the
              app). That side keeps trash + undo.
 """
@@ -66,7 +66,7 @@ def _make_modal(top: tk.Toplevel, parent) -> None:
 class FileManagerApp:
     def __init__(self, root: tk.Tk) -> None:
         self.root = root
-        self.root.title("manifold")
+        self.root.title("Manifest Studio")
         self.root.geometry("1240x800")
         self.root.minsize(1040, 640)
         self.root.report_callback_exception = self._report_exception
@@ -799,7 +799,7 @@ class FileManagerApp:
             self._editor = None
 
     # ------------------------------------------------------------------
-    # live delete (immediate, permanent)
+    # live delete (immediate, to the Windows Recycle Bin)
     # ------------------------------------------------------------------
     def _selected_entries(self) -> list[FileEntry]:
         return [self.id_to_entry[i] for i in self.tree.selection() if i in self.id_to_entry]
@@ -812,8 +812,8 @@ class FileManagerApp:
         names = "\n".join(f"  • {e.current_name}" for e in sel[:12])
         more = f"\n  …and {len(sel) - 12} more" if len(sel) > 12 else ""
         if not messagebox.askyesno(
-            "Delete permanently",
-            f"Permanently delete {len(sel)} file(s)? This cannot be undone.\n\n{names}{more}",
+            "Move to Recycle Bin",
+            f"Move {len(sel)} file(s) to the Recycle Bin?\n\n{names}{more}",
             icon="warning",
         ):
             return
@@ -824,7 +824,7 @@ class FileManagerApp:
                 deleted += 1
             else:
                 errors.append(f"{e.current_name}: {msg}")
-        self.log(f"🗑 Deleted {deleted} file(s).")
+        self.log(f"🗑 Moved {deleted} file(s) to the Recycle Bin.")
         for er in errors:
             self.log(f"  ✗ {er}")
         self._refresh_current()
@@ -835,7 +835,7 @@ class FileManagerApp:
             self.tree.selection_set(row)
         menu = tk.Menu(self.root, tearoff=0)
         menu.add_command(label="Rename…", command=self.rename_selected)
-        menu.add_command(label="Delete permanently", command=self.delete_selected)
+        menu.add_command(label="Delete (Recycle Bin)", command=self.delete_selected)
         try:
             menu.tk_popup(event.x_root, event.y_root)
         finally:
@@ -1048,7 +1048,7 @@ class FileManagerApp:
     def undo_last(self) -> None:
         batch = undo.last_batch(paths.UNDO_LOG_PATH)
         if not batch:
-            messagebox.showinfo("Undo", "Nothing to undo. (Live rename/delete are permanent.)")
+            messagebox.showinfo("Undo", "Nothing to undo. (Live renames are not journaled; restore live deletes from the Recycle Bin.)")
             return
         if not messagebox.askyesno(
             "Undo", f"Reverse the last EXECUTE of {len(batch['operations'])} operation(s)?"

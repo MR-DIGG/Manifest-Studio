@@ -1,4 +1,4 @@
-"""Centralised colour palette and ttk styling — Manifold, dark-first (azure).
+"""Centralised colour palette and ttk styling — Manifest Studio, dark-first (azure).
 
 Design: see DESIGN-DIRECTION.md. Personality is "sharp & technical": near-black
 cool surfaces, a single azure signal accent, monospace for data/command-shaped

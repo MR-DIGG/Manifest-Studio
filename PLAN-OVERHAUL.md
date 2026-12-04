@@ -15,7 +15,7 @@ removed entirely.
 
 ## Decisions (from your answers)
 
-- **Live Delete = permanent, with a confirmation dialog.** No trash, no undo on
+- **Live Delete = Windows Recycle Bin, with a confirmation dialog** (changed Dec 2026; was permanent). No trash, no undo on
   the live side.
 - **Sections stay; the Isolated tab is removed.**
 - **Command side stays powerful and extensible:** RENAME, MOVE, DELETE, COPY now,
