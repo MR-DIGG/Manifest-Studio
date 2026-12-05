@@ -1,6 +1,11 @@
 """Entry point — launch Manifest Studio.
 
 Run with:  python main.py
+           python main.py --truly-background   (how Truly starts it: minimised,
+                                                 no window on screen)
+
+Only one copy runs at a time: a second launch asks the running copy to show
+its window and then quits, so two copies never write the same project files.
 
 Any failure that happens *before* the window is up (a bad import, a missing
 Tkinter, or an error while the window is being built) is captured to
@@ -44,18 +49,34 @@ def _log_startup_crash(exc: BaseException) -> Path:
 def main() -> None:
     # imported here (not at module top) so import-time failures are caught too
     import tkinter as tk
-    from gui.explorer import ExplorerApp
 
-    from app import paths
+    from app import paths, truly
+
+    background = "--truly-background" in sys.argv[1:]
+    paths.ensure_data_dirs()
+    if truly.running_copy():
+        if not background:
+            truly.ask_running_copy("/truly/v1/show")
+        return
+    try:
+        truly.install_connection()
+    except Exception:  # noqa: BLE001 - Truly being absent or odd never stops the app
+        pass
+
+    from gui.explorer import ExplorerApp
+    from gui.truly_bridge import TrulyBridge
 
     root = tk.Tk()
+    if background:
+        root.withdraw()  # never flash a window on screen
     icon = paths.ASSETS_DIR / "icon.ico"
     if sys.platform.startswith("win") and icon.exists():
         try:
             root.iconbitmap(default=str(icon))
         except tk.TclError:
             pass
-    ExplorerApp(root)
+    app = ExplorerApp(root)
+    TrulyBridge(root, app, background=background)
     root.mainloop()
 
 

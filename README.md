@@ -59,6 +59,27 @@ The app now opens on the explorer window (`gui/explorer.py`):
 
 Deleting a file from the live browser sends it to the **Windows Recycle Bin**.
 
+## Truly connection
+
+Truly (Ian's offline assistant) can work with projects through 29 commands
+(`app/truly.py`, listed in `assets/truly-connection.toml`).
+
+- The built exe writes its connection file into the sibling
+  `..\Truly\connections\manifest_studio\` folder when it is missing or out of
+  date, with a secret made at random on first run (kept in `data\truly.json`).
+  Truly keeps a new or changed connection off until Ian turns it on.
+- While running, the app listens on `127.0.0.1:7466` only, and every command
+  must carry the secret. Commands from Truly show up live in an open window.
+- Truly starts it with `--truly-background`: minimised to the taskbar, nothing
+  on screen. If Ian opens the window it becomes his, and Truly's request to
+  close it is refused. A second launch just shows the running copy.
+- Deleted projects go to a project bin (`data\projects\.bin`, kept 30 days).
+  Every change Truly makes can be undone (last 20, `data\truly_undo.json`).
+- Missing-file searches stop at 25 s, and a name + size match is only used when
+  exactly one file fits.
+- If files that were fine go missing, the app tells Truly (`files_went_missing`)
+  at most once per project per day.
+
 ## Project layout
 
 ```

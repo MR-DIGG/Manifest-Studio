@@ -20,6 +20,7 @@ no GUI dependency.
 """
 from __future__ import annotations
 
+import fnmatch
 import json
 import os
 import time
@@ -106,6 +107,7 @@ class Project:
     links: list[Link] = field(default_factory=list)
     created: float = field(default_factory=time.time)
     parent_id: str = ""  # "" = a top-level project
+    note: str = ""  # a few lines about what the project is for
 
     # ----- links -------------------------------------------------------
     def find(self, path: str | os.PathLike) -> Link | None:
@@ -158,6 +160,17 @@ class Project:
             if l.group == old:
                 l.group = new
 
+    def delete_group(self, group: str) -> int:
+        """Remove a group.  Its files stay in the project with no group.
+        Returns how many links lost the group."""
+        self.groups = [g for g in self.groups if g != group]
+        n = 0
+        for l in self.links:
+            if l.group == group:
+                l.group = ""
+                n += 1
+        return n
+
     def folders(self) -> list[str]:
         """Distinct folders the project's files live in (sorted)."""
         return sorted({l.folder for l in self.links}, key=str.lower)
@@ -178,6 +191,7 @@ class Project:
             links=[Link.from_dict(x) for x in d.get("links", [])],
             created=float(d.get("created", 0) or 0),
             parent_id=str(d.get("parent_id", "") or ""),
+            note=str(d.get("note", "") or ""),
         )
 
 
@@ -220,30 +234,59 @@ def default_search_roots(project: Project) -> list[str]:
     return [r for r in roots if os.path.isdir(r)]
 
 
-def _walk_files(roots: list[str], limit: int):
+def _walk_files(roots: list[str], limit: int, deadline: float | None = None, counter: dict | None = None):
     seen = 0
     for root in roots:
         for dirpath, dirnames, filenames in os.walk(root):
             dirnames[:] = [d for d in dirnames if d.lower() not in _SKIP_DIRS]
+            if deadline is not None and time.monotonic() > deadline:
+                if counter is not None:
+                    counter["timed_out"] = True
+                return
             for fn in filenames:
                 seen += 1
+                if counter is not None:
+                    counter["scanned"] = seen
                 if seen > limit:
+                    if counter is not None:
+                        counter["timed_out"] = True
                     return
                 yield os.path.join(dirpath, fn)
 
 
-def find_moved(links: list[Link], roots: list[str], limit: int = 200_000) -> dict[int, str]:
-    """Look for where missing files went.
+@dataclass
+class SearchResult:
+    """What a hunt for missing files found.
+
+    ``found``: {index into links: new path} for sure matches only (same file
+    identity, or the one and only file with the same name and size).
+    ``unsure``: {index: [paths]} where several files share the name and size.
+    ``scanned``: files looked at.  ``timed_out``: stopped early (time or count).
+    """
+    found: dict[int, str] = field(default_factory=dict)
+    unsure: dict[int, list[str]] = field(default_factory=dict)
+    scanned: int = 0
+    timed_out: bool = False
+
+
+def search_moved(links: list[Link], roots: list[str], limit: int = 200_000,
+                 time_limit: float | None = None) -> SearchResult:
+    """Look for where missing files went.  Nothing is changed.
 
     Pass 1 matches the file identity (survives rename + move on one drive).
-    Pass 2, for anything still unmatched, matches name + size.
-    Returns {index into ``links``: new path}.  Nothing is changed.
+    Pass 2, for anything still unmatched, matches name + size, but only when
+    exactly one file fits; otherwise the candidates are listed as unsure.
+    ``time_limit`` (seconds) stops the walk early and says so.
     """
     by_id = {l.identity: i for i, l in enumerate(links) if l.identity}
-    by_name = {(l.name.lower(), l.size): i for i, l in enumerate(links)}
+    by_name: dict[tuple, list[int]] = {}
+    for i, l in enumerate(links):
+        by_name.setdefault((l.name.lower(), l.size), []).append(i)
     found: dict[int, str] = {}
-    name_hits: dict[int, str] = {}
-    for path in _walk_files(roots, limit):
+    name_hits: dict[int, list[str]] = {}
+    counter = {"scanned": 0, "timed_out": False}
+    deadline = time.monotonic() + time_limit if time_limit else None
+    for path in _walk_files(roots, limit, deadline, counter):
         try:
             st = os.stat(path)
         except OSError:
@@ -251,15 +294,32 @@ def find_moved(links: list[Link], roots: list[str], limit: int = 200_000) -> dic
         ident = file_identity(st)
         if ident and ident in by_id:
             found[by_id[ident]] = path
+            if len(found) == len(links):
+                break
             continue
         key = (os.path.basename(path).lower(), st.st_size)
-        if key in by_name and by_name[key] not in name_hits:
-            name_hits[by_name[key]] = path
-        if len(found) == len(links):
-            break
-    for i, p in name_hits.items():
-        found.setdefault(i, p)
-    return found
+        for i in by_name.get(key, ()):
+            hits = name_hits.setdefault(i, [])
+            if path not in hits and len(hits) < 10:
+                hits.append(path)
+    res = SearchResult(scanned=counter["scanned"], timed_out=counter["timed_out"])
+    res.found = dict(found)
+    for i, hits in name_hits.items():
+        if i in found:
+            continue
+        # one file fitting two links (same name+size) is not sure either
+        shared = len(by_name[(links[i].name.lower(), links[i].size)]) > 1
+        if len(hits) == 1 and not shared:
+            res.found[i] = hits[0]
+        else:
+            res.unsure[i] = hits
+    return res
+
+
+def find_moved(links: list[Link], roots: list[str], limit: int = 200_000,
+               time_limit: float | None = None) -> dict[int, str]:
+    """Sure matches only: {index into ``links``: new path}.  Nothing is changed."""
+    return search_moved(links, roots, limit, time_limit).found
 
 
 def relink(link: Link, new_path: str | os.PathLike) -> None:
@@ -270,15 +330,42 @@ def relink(link: Link, new_path: str | os.PathLike) -> None:
     link.refresh_from_disk()
 
 
-def repair_project(project: Project, roots: list[str] | None = None) -> tuple[int, int]:
-    """Find and relink every missing file it can.  Returns (fixed, still_missing)."""
+def repair_project(project: Project, roots: list[str] | None = None,
+                   time_limit: float | None = None) -> tuple[int, int]:
+    """Find and relink every missing file it is sure of.  Returns (fixed, still_missing)."""
     missing = check_project(project)[MISSING]
     if not missing:
         return 0, 0
-    hits = find_moved(missing, roots if roots is not None else default_search_roots(project))
+    hits = find_moved(missing, roots if roots is not None else default_search_roots(project),
+                      time_limit=time_limit)
     for i, new_path in hits.items():
         relink(missing[i], new_path)
     return len(hits), len(missing) - len(hits)
+
+
+def folder_files(folder: str | os.PathLike, include_subfolders: bool = False,
+                 only: list[str] | None = None, cap: int = 5000) -> tuple[list[str], bool]:
+    """Files in a folder (optionally its subfolders), optionally only those
+    matching patterns like ``*.mp4``.  Returns (paths, hit_cap)."""
+    folder = os.fspath(folder)
+    if not os.path.isdir(folder):
+        raise FileNotFoundError(f"Not a folder: {folder}")
+    pats = [p.strip().lower() for p in (only or []) if p.strip()]
+    out: list[str] = []
+    for dirpath, dirnames, filenames in os.walk(folder):
+        dirnames[:] = sorted(d for d in dirnames if d.lower() not in _SKIP_DIRS)
+        for fn in sorted(filenames, key=str.lower):
+            if pats and not any(fnmatch.fnmatch(fn.lower(), p) for p in pats):
+                continue
+            full = os.path.join(dirpath, fn)
+            if not os.path.isfile(full):
+                continue
+            if len(out) >= cap:
+                return out, True
+            out.append(full)
+        if not include_subfolders:
+            break
+    return out, False
 
 
 # ---------------------------------------------------------------------------
@@ -326,22 +413,96 @@ class ProjectStore:
         self.save(project)
         return project
 
-    def delete(self, project: Project, with_children: bool = False) -> None:
-        """Delete the project (its list of links).  Linked files are untouched.
+    def delete(self, project: Project, with_children: bool = False) -> list[Project]:
+        """Delete the project (its list of links) into the project bin, where
+        ``restore`` can bring it back.  Linked files are untouched.
 
         Projects inside it move up one level to its parent, unless
-        ``with_children`` is true, in which case the whole branch is deleted."""
+        ``with_children`` is true, in which case the whole branch goes to the
+        bin.  Returns the projects that went to the bin."""
+        gone = [project]
         kids = self.children(project)
         if with_children:
             for kid in kids:
-                self.delete(kid, with_children=True)
+                gone += self.delete(kid, with_children=True)
         else:
             for kid in kids:
                 kid.parent_id = project.parent_id
                 self.save(kid)
         self.projects = [p for p in self.projects if p.id != project.id]
+        self._to_bin(project)
+        return gone
+
+    # ----- project bin -------------------------------------------------------
+    BIN_DAYS = 30
+
+    @property
+    def bin_folder(self) -> Path:
+        return self.folder / ".bin"
+
+    def _to_bin(self, project: Project) -> None:
+        self.bin_folder.mkdir(parents=True, exist_ok=True)
+        d = project.to_dict()
+        d["deleted_at"] = time.time()
+        target = self.bin_folder / f"{project.id}.json"
+        tmp = target.with_suffix(".json.tmp")
+        tmp.write_text(json.dumps(d, indent=1), encoding="utf-8")
+        os.replace(tmp, target)
         try:
             self._file(project).unlink()
+        except FileNotFoundError:
+            pass
+
+    def binned(self) -> list[tuple[Project, float]]:
+        """Projects in the bin with when they were deleted (newest first)."""
+        out = []
+        if self.bin_folder.is_dir():
+            for f in self.bin_folder.glob("*.json"):
+                try:
+                    d = json.loads(f.read_text(encoding="utf-8"))
+                    out.append((Project.from_dict(d), float(d.get("deleted_at", 0) or 0)))
+                except (OSError, ValueError, TypeError, AttributeError):
+                    continue
+        out.sort(key=lambda x: -x[1])
+        return out
+
+    def restore(self, project_id: str) -> Project:
+        """Bring a project back from the bin, into its old parent if that
+        still exists (else the top level)."""
+        f = self.bin_folder / f"{project_id}.json"
+        d = json.loads(f.read_text(encoding="utf-8"))
+        d.pop("deleted_at", None)
+        project = Project.from_dict(d)
+        if project.parent_id and not self.get(project.parent_id):
+            project.parent_id = ""
+        if self.get(project.id):  # an id clash should never happen; keep both
+            project.id = uuid.uuid4().hex[:12]
+        self.projects.append(project)
+        self.projects.sort(key=lambda p: p.created)
+        self.save(project)
+        f.unlink()
+        return project
+
+    def empty_bin(self, older_than_days: float | None = None) -> int:
+        """Erase binned projects deleted more than ``older_than_days`` ago
+        (default 30).  Returns how many went."""
+        days = self.BIN_DAYS if older_than_days is None else older_than_days
+        cutoff = time.time() - days * 86400
+        n = 0
+        for project, when in self.binned():
+            if when < cutoff:
+                try:
+                    (self.bin_folder / f"{project.id}.json").unlink()
+                    n += 1
+                except OSError:
+                    pass
+        return n
+
+    def drop(self, project_id: str) -> None:
+        """Remove a project file outright (used by undo of a create)."""
+        self.projects = [p for p in self.projects if p.id != project_id]
+        try:
+            (self.folder / f"{project_id}.json").unlink()
         except FileNotFoundError:
             pass
 
