@@ -1,4 +1,4 @@
-"""Entry point — launch the File Manager GUI.
+"""Entry point — launch Manifest Studio.
 
 Run with:  python main.py
 
@@ -44,7 +44,7 @@ def _log_startup_crash(exc: BaseException) -> Path:
 def main() -> None:
     # imported here (not at module top) so import-time failures are caught too
     import tkinter as tk
-    from gui.app_window import FileManagerApp
+    from gui.explorer import ExplorerApp
 
     from app import paths
 
@@ -55,7 +55,7 @@ def main() -> None:
             root.iconbitmap(default=str(icon))
         except tk.TclError:
             pass
-    FileManagerApp(root)
+    ExplorerApp(root)
     root.mainloop()
 
 
@@ -74,7 +74,7 @@ if __name__ == "__main__":
             r = tk.Tk()
             r.withdraw()
             messagebox.showerror(
-                "File Manager failed to start",
+                "Manifest Studio failed to start",
                 f"{exc}\n\nFull details written to:\n{log_path}",
             )
             r.destroy()
