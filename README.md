@@ -44,8 +44,18 @@ Projects nest without limit: any project can sit inside another, and several
 projects can be wrapped into a new parent. A parent shows its own files plus
 all the files of the projects inside it.
 
-The engine is in `app/projects.py` (tests: `tests/test_projects.py`); the new
-window follows in later steps.
+The app now opens on the explorer window (`gui/explorer.py`):
+
+- **Left rail:** your projects as a tree (expand to any depth), then
+  Locations (drives, Home, Downloads, … and folders you pin).
+- **Middle:** a breadcrumb and the file list. In a folder it is a plain file
+  browser; in a project it shows every linked file, where it lives, and the
+  sub-projects inside it. Missing files are marked ⚠.
+- **Linking:** right-click files → *Add to project*, or drag them onto a
+  project in the rail. Drag a project onto another to nest it.
+- **Right-click a project** for: new project inside, rename, colour, put in a
+  new project, move into, find missing files, delete.
+- The old sections/commands window is still under *View → Classic window*.
 
 Deleting a file from the live browser sends it to the **Windows Recycle Bin**.
 
@@ -62,10 +72,12 @@ app/                 engine (no GUI dependency)
   executor.py        validate (dry-run) + execute
   undo.py            rollback journal
   projects.py        link-only projects (store, link health, relink)
+  browse.py          folder listing, drives, pinned locations
   recycle.py         send files to the Windows Recycle Bin
 gui/                 Tkinter UI
   theme.py           palette + ttk styling
-  app_window.py      the manifest browser window
+  explorer.py        the main window: explorer with projects
+  app_window.py      the classic sections/commands window
 data/                generated at runtime
   manifest.csv, config.json, undo_log.json, INSTRUCTIONS.txt, .trash/
 tests/
