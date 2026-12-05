@@ -1,0 +1,495 @@
+truly_connection = 1
+# Written by Manifest Studio itself. It rewrites this file only if its commands or location change;
+# the secret below was made at random on this PC the first time it ran.
+
+id = "manifest_studio"
+name = "Manifest Studio"
+description = "Organises Ian's files into projects. A project only links to files where they already live, so these commands never move, rename or delete a file."
+maker = "Manifest Studio"
+version = "2.0.0"
+secret = "{{SECRET}}"
+uses_internet = false
+
+[reach]
+kind = "http"
+url = "http://127.0.0.1:7466"
+start = "{{START}}"
+start_args = ["--truly-background"]
+start_wait_s = 15
+close_after_idle_s = 120
+
+# ---------------------------------------------------------------- looks
+
+[[actions]]
+name = "list_projects"
+description = "Lists projects as a tree, with sub-projects under the project they sit in, and each one's colour, number of files and how many are missing."
+effect = "look"
+timeout_s = 5
+[actions.args.inside]
+type = "text"
+required = false
+help = "only this project's tree; blank for all"
+[actions.args.include_deleted]
+type = "yes_no"
+required = false
+help = "also list projects in the bin"
+
+[[actions]]
+name = "describe_project"
+description = "Tells everything about one project: the project it sits in, its sub-projects, its note, groups, file count per group, the folders its files live in, and how many files are OK, changed or missing."
+effect = "look"
+timeout_s = 10
+[actions.args.project]
+type = "text"
+required = true
+help = "the project's name, its path like Parent / Child, or its id"
+
+[[actions]]
+name = "list_project_files"
+description = "Lists a project's files with the folder each lives in, its group, tags, note and state."
+effect = "look"
+timeout_s = 10
+[actions.args.project]
+type = "text"
+required = true
+help = "the project's name, its path like Parent / Child, or its id"
+[actions.args.group]
+type = "text"
+required = false
+help = "only files in this group"
+[actions.args.state]
+type = "text"
+required = false
+help = "only files that are ok, changed or missing"
+[actions.args.limit]
+type = "number"
+required = false
+help = "most files to list; 100 if blank"
+[actions.args.include_subprojects]
+type = "yes_no"
+required = false
+help = "also list files in its sub-projects; no if blank"
+
+[[actions]]
+name = "find_projects_with_file"
+description = "Says which projects link to a file."
+effect = "look"
+timeout_s = 5
+[actions.args.file]
+type = "text"
+required = true
+help = "the file's full path"
+
+[[actions]]
+name = "search_projects"
+description = "Finds projects and linked files by words in project names, project notes, file names, tags and file notes."
+effect = "look"
+timeout_s = 10
+[actions.args.query]
+type = "text"
+required = true
+help = "the words to look for"
+[actions.args.project]
+type = "text"
+required = false
+help = "search only this project"
+
+[[actions]]
+name = "find_missing_files"
+description = "Looks for where a project's missing files went and lists what it found, changing nothing."
+effect = "look"
+timeout_s = 28
+[actions.args.project]
+type = "text"
+required = true
+help = "the project's name, its path like Parent / Child, or its id"
+[actions.args.search_in]
+type = "text"
+required = false
+help = "one more folder to search, full path"
+
+# ---------------------------------------------------------------- adds
+
+[[actions]]
+name = "create_project"
+description = "Makes a new, empty project."
+effect = "make"
+timeout_s = 5
+[actions.args.name]
+type = "text"
+required = true
+help = "the new project's name"
+[actions.args.inside]
+type = "text"
+required = false
+help = "the project to make it inside; blank for top level"
+[actions.args.color]
+type = "text"
+required = false
+help = "a colour name like green, or #hex"
+[actions.args.note]
+type = "text"
+required = false
+help = "a line about what the project is for"
+
+[[actions]]
+name = "add_files"
+description = "Links files to a project. The files stay where they are, and files already in the project are left alone."
+effect = "make"
+timeout_s = 15
+[actions.args.project]
+type = "text"
+required = true
+help = "the project's name, its path like Parent / Child, or its id"
+[actions.args.files]
+type = "text"
+required = true
+help = "full paths, one per line (500 at most)"
+[actions.args.group]
+type = "text"
+required = false
+help = "put the new links in this group; made if needed"
+
+[[actions]]
+name = "add_folder"
+description = "Links every file in a folder to a project, with or without its subfolders, optionally only some kinds of file (5,000 files at most)."
+effect = "make"
+timeout_s = 25
+[actions.args.project]
+type = "text"
+required = true
+help = "the project's name, its path like Parent / Child, or its id"
+[actions.args.folder]
+type = "text"
+required = true
+help = "the folder's full path"
+[actions.args.include_subfolders]
+type = "yes_no"
+required = false
+help = "also link files in subfolders; no if blank"
+[actions.args.only]
+type = "text"
+required = false
+help = "only these kinds, like *.mp4, *.mov"
+[actions.args.group]
+type = "text"
+required = false
+help = "put the new links in this group; made if needed"
+
+[[actions]]
+name = "create_group"
+description = "Adds an empty group inside a project."
+effect = "make"
+timeout_s = 5
+[actions.args.project]
+type = "text"
+required = true
+help = "the project's name, its path like Parent / Child, or its id"
+[actions.args.group]
+type = "text"
+required = true
+help = "the new group's name"
+
+[[actions]]
+name = "restore_project"
+description = "Brings a deleted project back from the bin with all its links."
+effect = "make"
+timeout_s = 5
+[actions.args.project]
+type = "text"
+required = true
+help = "the deleted project's name"
+
+# ---------------------------------------------------------------- changes
+
+[[actions]]
+name = "rename_project"
+description = "Renames a project."
+effect = "change"
+timeout_s = 5
+[actions.args.project]
+type = "text"
+required = true
+help = "the project's current name"
+[actions.args.new_name]
+type = "text"
+required = true
+help = "the new name"
+
+[[actions]]
+name = "move_project"
+description = "Puts a project inside another project, or back at the top level. Its files and sub-projects come with it."
+effect = "change"
+timeout_s = 5
+[actions.args.project]
+type = "text"
+required = true
+help = "the project to move"
+[actions.args.into]
+type = "text"
+required = true
+help = "the project to put it inside, or blank for the top level"
+
+[[actions]]
+name = "set_project_color"
+description = "Changes a project's colour in the left rail."
+effect = "change"
+timeout_s = 5
+[actions.args.project]
+type = "text"
+required = true
+help = "the project's name, its path like Parent / Child, or its id"
+[actions.args.color]
+type = "text"
+required = true
+help = "a colour name like green, or #hex"
+
+[[actions]]
+name = "set_project_note"
+description = "Replaces a project's note. A blank note clears it."
+effect = "change"
+timeout_s = 5
+[actions.args.project]
+type = "text"
+required = true
+help = "the project's name, its path like Parent / Child, or its id"
+[actions.args.note]
+type = "text"
+required = true
+help = "the new note, or blank to clear it"
+
+[[actions]]
+name = "rename_group"
+description = "Renames a group inside a project."
+effect = "change"
+timeout_s = 5
+[actions.args.project]
+type = "text"
+required = true
+help = "the project's name, its path like Parent / Child, or its id"
+[actions.args.group]
+type = "text"
+required = true
+help = "the group's current name"
+[actions.args.new_name]
+type = "text"
+required = true
+help = "the new name"
+
+[[actions]]
+name = "move_to_group"
+description = "Puts files into a different group in the same project."
+effect = "change"
+timeout_s = 5
+[actions.args.project]
+type = "text"
+required = true
+help = "the project's name, its path like Parent / Child, or its id"
+[actions.args.files]
+type = "text"
+required = true
+help = "full paths or file names, one per line"
+[actions.args.group]
+type = "text"
+required = true
+help = "the group (made if needed), or blank for no group"
+
+[[actions]]
+name = "tag_files"
+description = "Sets a tag on files in a project, like status = final, replacing that tag's old value."
+effect = "change"
+timeout_s = 5
+[actions.args.project]
+type = "text"
+required = true
+help = "the project's name, its path like Parent / Child, or its id"
+[actions.args.files]
+type = "text"
+required = true
+help = "full paths or file names, one per line"
+[actions.args.tag]
+type = "text"
+required = true
+help = "the tag's name, like status"
+[actions.args.value]
+type = "text"
+required = true
+help = "the tag's value, like final"
+
+[[actions]]
+name = "set_file_note"
+description = "Sets the note on one file in a project. A blank note clears it."
+effect = "change"
+timeout_s = 5
+[actions.args.project]
+type = "text"
+required = true
+help = "the project's name, its path like Parent / Child, or its id"
+[actions.args.file]
+type = "text"
+required = true
+help = "the file's full path or name"
+[actions.args.note]
+type = "text"
+required = true
+help = "the note, or blank to clear it"
+
+[[actions]]
+name = "relink_file"
+description = "Points one file's link at a new path, for a file Ian moved or replaced."
+effect = "change"
+timeout_s = 5
+[actions.args.project]
+type = "text"
+required = true
+help = "the project's name, its path like Parent / Child, or its id"
+[actions.args.file]
+type = "text"
+required = true
+help = "the old path or name as it shows in the project"
+[actions.args.new_path]
+type = "text"
+required = true
+help = "the file's full path now"
+
+[[actions]]
+name = "file_moved"
+description = "Tells Manifest Studio that a file was moved or renamed, so every project that links to it follows it to the new place."
+effect = "change"
+timeout_s = 5
+[actions.args.old_path]
+type = "text"
+required = true
+help = "where the file was, full path"
+[actions.args.new_path]
+type = "text"
+required = true
+help = "where the file is now, full path"
+
+[[actions]]
+name = "repair_project"
+description = "Finds a project's missing files and relinks every one it is sure of."
+effect = "change"
+timeout_s = 28
+[actions.args.project]
+type = "text"
+required = true
+help = "the project's name, its path like Parent / Child, or its id"
+[actions.args.search_in]
+type = "text"
+required = false
+help = "one more folder to search, full path"
+
+[[actions]]
+name = "accept_changes"
+description = "Marks changed files as OK again by saving their new size and date."
+effect = "change"
+timeout_s = 10
+[actions.args.project]
+type = "text"
+required = true
+help = "the project's name, its path like Parent / Child, or its id"
+[actions.args.files]
+type = "text"
+required = false
+help = "full paths or names, one per line; blank means every changed file"
+
+[[actions]]
+name = "move_links"
+description = "Moves files' links from one project to another. The files themselves stay put."
+effect = "change"
+timeout_s = 5
+[actions.args.from_project]
+type = "text"
+required = true
+help = "the project they are in now"
+[actions.args.to_project]
+type = "text"
+required = true
+help = "the project to move them to"
+[actions.args.files]
+type = "text"
+required = true
+help = "full paths or names, one per line, or the word all"
+[actions.args.group]
+type = "text"
+required = false
+help = "group in the other project; made if needed"
+
+# ---------------------------------------------------------------- removes
+
+[[actions]]
+name = "remove_files"
+description = "Takes files out of a project, or every missing file if given the word missing. The files stay on disk and in any other project."
+effect = "remove"
+timeout_s = 10
+[actions.args.project]
+type = "text"
+required = true
+help = "the project's name, its path like Parent / Child, or its id"
+[actions.args.files]
+type = "text"
+required = true
+help = "full paths or file names, one per line, or the word missing"
+
+[[actions]]
+name = "untag_files"
+description = "Takes a tag off files in a project."
+effect = "remove"
+timeout_s = 5
+[actions.args.project]
+type = "text"
+required = true
+help = "the project's name, its path like Parent / Child, or its id"
+[actions.args.files]
+type = "text"
+required = true
+help = "full paths or file names, one per line"
+[actions.args.tag]
+type = "text"
+required = true
+help = "the tag's name"
+
+[[actions]]
+name = "delete_group"
+description = "Deletes a group. Its files stay in the project with no group."
+effect = "remove"
+timeout_s = 5
+[actions.args.project]
+type = "text"
+required = true
+help = "the project's name, its path like Parent / Child, or its id"
+[actions.args.group]
+type = "text"
+required = true
+help = "the group's name"
+
+[[actions]]
+name = "delete_project"
+description = "Deletes a project into the project bin, where restore_project can bring it back. Its sub-projects move up a level unless asked to go too. No file is touched."
+effect = "remove"
+timeout_s = 5
+[actions.args.project]
+type = "text"
+required = true
+help = "the project's name, its path like Parent / Child, or its id"
+[actions.args.include_subprojects]
+type = "yes_no"
+required = false
+help = "also delete everything inside it; no if blank"
+
+[[actions]]
+name = "undo_last"
+description = "Reverses the last project changes Truly made, newest first."
+effect = "remove"
+timeout_s = 10
+[actions.args.steps]
+type = "number"
+required = false
+help = "how many changes to undo; 1 if blank, 20 at most"
+
+# ---------------------------------------------------------------- notices
+
+[[notices]]
+name = "files_went_missing"
+description = "Files in one of Ian's projects can no longer be found where they were."
