@@ -461,12 +461,8 @@ def live_rename(src: Path, new_name: str) -> tuple[bool, str]:
 
 
 def live_delete(src: Path) -> tuple[bool, str]:
-    """Permanently delete a file, immediately. Returns (ok, message)."""
-    src = Path(src)
-    if not src.exists():
-        return False, "File no longer exists."
-    try:
-        src.unlink()
-    except OSError as exc:
-        return False, f"Delete failed: {exc}"
-    return True, f"Deleted {src.name}"
+    """Delete a file immediately by sending it to the Windows Recycle Bin,
+    so it can be restored from there. Returns (ok, message)."""
+    from .recycle import to_recycle_bin
+
+    return to_recycle_bin(src)

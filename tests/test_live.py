@@ -36,7 +36,7 @@ def run() -> None:
         assert ok and not (root / "b.txt").exists()
         ok, msg = executor.live_delete(root / "b.txt")  # already gone
         assert not ok
-        print("✓ live_delete removes permanently")
+        print("✓ live_delete removes the file (Recycle Bin on Windows)")
 
         # --- COPY command via plan/execute/undo -------------------------
         dest = root / "copies"

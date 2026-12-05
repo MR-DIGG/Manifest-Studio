@@ -1,4 +1,4 @@
-# Manifold — Design Direction
+# Manifest Studio — Design Direction
 
 *Living design doc. Owner: Maya (design). Status: v0.2 — azure locked, dark theme implemented in code.*
 
@@ -8,7 +8,7 @@
 
 | Decision | Choice | Notes |
 |----------|--------|-------|
-| Product name | **Manifold** | Styled lowercase `manifold` as a wordmark. Rationale §2. |
+| Product name | **Manifest Studio** | Styled lowercase `manifest studio` as a wordmark. Rationale §2. (Dec 2026: replaces the earlier working name "manifold".) |
 | Personality | **Sharp & technical** | Developer-tool energy — code-editor / terminal, precise, dense, confident. |
 | Theme priority | **Dark-first** | Dark is the primary designed look. Light is a later alternate. |
 | Signal accent | **Azure `#2f9bff`** | Single action colour. Hover `#1f86ef`, pressed `#1a78d6`, deep ink `#04284d` for text on fill. |
@@ -22,7 +22,7 @@ Everything below flows from these.
   `ROW_RENAME/MOVE/DELETE` constants were repurposed as the log/preview action
   colours. Treeview, buttons, entries, scrollbars, sidebar, checkboxes all
   restyled for dark.
-- `gui/app_window.py` — window title unified to **`manifold`** (was "File
+- `gui/app_window.py` — window title unified to **`Manifest Studio`** (was "File
   Manager"); hardcoded light colours (command panel, activity log, directory
   listbox) now reference dark theme tokens; the **activity log is now
   colour-coded** by line marker (✓ green, ⚠ amber, ✗ red, ── muted header) —
@@ -48,7 +48,7 @@ What the dev actually shipped, as of this audit:
 - The EXECUTE panel is well separated with its own tinted background and a large primary button — good visual hierarchy for the app's most consequential action.
 
 ### What's broken / holding it back
-1. **Identity crisis.** Three names in play — folder "Rename bot," docs "File Manager Tool," window title literally "File Manager." No icon, no logo, no wordmark. Blank generic square in the taskbar. → *Resolved by naming it Manifold (§2).*
+1. **Identity crisis.** Three names in play — folder "Rename bot," docs "File Manager Tool," window title literally "File Manager." No icon, no logo, no wordmark. Blank generic square in the taskbar. → *Resolved by naming it Manifest Studio (§2).*
 2. **Abandoned visual language.** `theme.py` still defines `ROW_RENAME` / `ROW_MOVE` / `ROW_DELETE` row colors that nothing uses anymore (leftovers from the removed staged workflow). The app lost its most distinctive feature — action-colored rows — and replaced it with nothing. The table reads flat. *(Dead constants; either remove or repurpose — see §5 action colors.)*
 3. **Emoji as iconography.** Real UI icons are emoji glyphs (📁 🔍 🗑 ⟳ ✎ ▶). Reads "prototype," renders inconsistently across systems, and clashes with a sharp/technical brand.
 4. **Light-only.** No dark mode. For a tool people leave open all day, that's the headline gap. *(Addressed by dark-first direction.)*
@@ -57,29 +57,28 @@ What the dev actually shipped, as of this audit:
 
 ## 2. Brand: the name
 
-**`manifold`** — lowercase wordmark, monospace or technical sans.
+**Manifest Studio** — written as `manifest studio` in the lowercase wordmark, monospace.
 
 Why it fits:
-- **Manifest root** — the app's source of truth is the manifest CSV; the name keeps that lineage.
-- **Many-folded** — literal meaning maps to multi-directory **sections**.
-- **Engineering ring** — a manifold routes many flows through one body; the app routes many folders through one command pipeline. Precise, confident, technical.
-- **CLI feel** — lowercased, it reads like a command you'd type. On-brand for the personality.
+- **Manifest root** — the app grew out of the manifest CSV; the name keeps that lineage.
+- **Studio** — the app is now a workspace: a file explorer where you gather files into projects.
+- **CLI feel** — lowercased in the wordmark, it still reads like a tool you'd type.
 
-Alternates considered: **Manifest** (purest but overloaded in dev tooling), **Sift** (punchier, friendlier — off-brand for "sharp/technical").
+The earlier working name **manifold** is retired (decided Dec 2026). The window title, wordmark and docs all say Manifest Studio.
 
-**Status:** window title now reads `manifold`. Still to unify: docs and the folder name (currently "Rename bot").
+---
 
 ## 2a. Icon & wordmark
 
 The mark is three azure streams entering on the left (the tracked folders),
 routing through a single hollow node in the centre, and leaving as one bright
-output on the right — literally a manifold. Top and bottom streams cross through
+output on the right: many folders, one place. Top and bottom streams cross through
 the centre (50% opacity) so the form reads as convergence, not just parallel
 lines. On a near-black rounded tile (`#0d1117`) with a hairline border.
 
 - **Scaling:** at small sizes the two crossing streams drop away, leaving the
   single line + hollow node — still legible as a favicon / 16px taskbar glyph.
-- **Wordmark:** lowercase `manifold` in a monospace face (Cascadia Code →
+- **Wordmark:** lowercase `manifest studio` in a monospace face (Cascadia Code →
   JetBrains Mono → system mono fallback), letter-spaced, in `text.primary`.
 - **Files:** `assets/icon.svg` (512), `assets/wordmark.svg`. Next: export
   `.ico` (16/32/48/256) for the Windows build.

@@ -31,6 +31,24 @@ No third-party packages are needed.
 6. **Undo last** — reverses the most recent batch. Deletes go to `data/.trash/`
    and are restored on undo.
 
+## Projects (redesign in progress)
+
+Manifest Studio is being rebuilt as a file explorer with **projects**. A
+project is a saved list of links to files that stay exactly where they are:
+adding a file never moves it, and removing it never deletes it. Links survive
+renames and moves (they remember the file's Windows file ID), and missing
+files are flagged and can be found again or relinked by hand. Projects are
+stored as one JSON file each in `data/projects/`.
+
+Projects nest without limit: any project can sit inside another, and several
+projects can be wrapped into a new parent. A parent shows its own files plus
+all the files of the projects inside it.
+
+The engine is in `app/projects.py` (tests: `tests/test_projects.py`); the new
+window follows in later steps.
+
+Deleting a file from the live browser sends it to the **Windows Recycle Bin**.
+
 ## Project layout
 
 ```
@@ -43,6 +61,8 @@ app/                 engine (no GUI dependency)
   manifest.py        CSV read/write
   executor.py        validate (dry-run) + execute
   undo.py            rollback journal
+  projects.py        link-only projects (store, link health, relink)
+  recycle.py         send files to the Windows Recycle Bin
 gui/                 Tkinter UI
   theme.py           palette + ttk styling
   app_window.py      the manifest browser window

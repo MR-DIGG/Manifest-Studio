@@ -1,6 +1,6 @@
-<svg width="560" height="160" viewBox="0 0 560 160" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="manifold wordmark">
-  <title>manifold</title>
-  <desc>The manifold logo: the converging-streams icon followed by the lowercase monospace wordmark.</desc>
+<svg width="560" height="160" viewBox="0 0 560 160" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Manifest Studio wordmark">
+  <title>Manifest Studio</title>
+  <desc>The Manifest Studio logo: the converging-streams icon followed by the lowercase monospace wordmark.</desc>
 
   <rect x="0" y="0" width="560" height="160" fill="none"/>
 
@@ -18,6 +18,6 @@
     <circle cx="392" cy="256" r="26" fill="#9cd0ff"/>
   </g>
 
-  <text x="150" y="102" font-family="'Cascadia Code','JetBrains Mono','SFMono-Regular',Consolas,monospace"
-        font-size="68" letter-spacing="2" fill="#e6edf3">manifold</text>
+  <text x="150" y="94" font-family="'Cascadia Code','JetBrains Mono','SFMono-Regular',Consolas,monospace"
+        font-size="40" letter-spacing="1" fill="#e6edf3">manifest studio</text>
 </svg>
