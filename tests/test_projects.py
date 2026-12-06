@@ -136,7 +136,7 @@ def test_rename_inside_app_updates_all_projects() -> None:
         assert store.path_renamed(a, new) == 2
         reloaded = ProjectStore(root / "projects")
         assert all(p.find(new) for p in reloaded.projects)
-        assert [p.name for p in reloaded.projects_with(new)] == ["One", "Two"]
+        assert sorted(p.name for p in reloaded.projects_with(new)) == ["One", "Two"]  # same-moment order varies on Windows
         print("✓ a rename inside the app updates every project")
 
 
