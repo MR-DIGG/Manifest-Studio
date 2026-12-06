@@ -1,0 +1,44 @@
+name: Check on Windows
+
+# Runs on every pull request so changes are tried on real Windows before they
+# reach main.  Publishes nothing.
+on:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Tray, Truly and project checks
+        run: |
+          python tests/test_tray.py
+          python tests/test_truly.py
+          python tests/test_projects.py
+
+      - name: Start in the background, answer Truly, close when asked
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath python -ArgumentList "main.py","--truly-background" -PassThru
+          $ok = $false
+          foreach ($i in 1..30) {
+            Start-Sleep -Seconds 1
+            try { $h = Invoke-RestMethod http://127.0.0.1:7466/truly/v1/health; if ($h.ok) { $ok = $true; break } } catch {}
+          }
+          if (-not $ok) { if (Test-Path data\error.log) { Get-Content data\error.log }; throw "no health answer" }
+          $secret = (Get-Content data\truly.json | ConvertFrom-Json).secret
+          $hdr = @{ "X-Truly-Secret" = $secret }
+          $r = Invoke-RestMethod -Method Post -Uri http://127.0.0.1:7466/truly/v1/actions/list_projects -Headers $hdr -ContentType application/json -Body '{"args":{}}'
+          if (-not $r.ok) { throw "list_projects failed" }
+          $q = Invoke-RestMethod -Method Post -Uri http://127.0.0.1:7466/truly/v1/quit -Headers $hdr -ContentType application/json -Body '{}'
+          if (-not $q.ok) { throw "quit refused: $($q.error)" }
+          Start-Sleep -Seconds 5
+          if (-not $p.HasExited) { Stop-Process -Id $p.Id -Force; throw "app did not close when asked" }
+          if (Test-Path data\error.log) { Get-Content data\error.log; throw "the app wrote an error" }
+          Write-Host "Background start, Truly call and quit all worked."
