@@ -179,6 +179,7 @@ def apply_theme(root: tk.Tk) -> ttk.Style:
         padding=6,
     )
     style.configure("TCombobox", fieldbackground=SIDEBAR, foreground=TEXT, padding=4)
+    style.map("TCombobox", fieldbackground=[("readonly", SIDEBAR)], foreground=[("readonly", TEXT)])
 
     # scrollbars on dark (both orientations)
     for _orient in ("Vertical.TScrollbar", "Horizontal.TScrollbar"):

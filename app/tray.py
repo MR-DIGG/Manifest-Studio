@@ -9,7 +9,9 @@ message window and message loop, so it never blocks Tk.
     tray.stop()
 
 Left-click or double-click calls ``on_open``.  Right-click shows a menu with
-"Open Manifest Studio" and "Quit".  The callbacks run on the tray thread:
+"Open Manifest Studio", any extra items, and "Quit".  ``on_device_change`` is
+called when Windows says a device was plugged in or out, and ``notify()``
+shows a small pop-up note next to the icon.  The callbacks run on the tray thread:
 hand the work to Tk's thread (a queue polled with ``after``).
 If Explorer restarts, the icon is put back.
 """
@@ -33,6 +35,10 @@ WM_LBUTTONDBLCLK = 0x0203
 WM_RBUTTONUP = 0x0205
 WM_CONTEXTMENU = 0x007B
 WM_TRAY = WM_APP + 1
+WM_NOTE = WM_APP + 2
+WM_DEVICECHANGE = 0x0219
+NIF_INFO = 0x10
+NIIF_INFO = 0x1
 
 NIM_ADD, NIM_MODIFY, NIM_DELETE = 0, 1, 2
 NIF_MESSAGE, NIF_ICON, NIF_TIP = 0x1, 0x2, 0x4
@@ -42,13 +48,18 @@ LR_DEFAULTSIZE = 0x40
 IDI_APPLICATION = 32512
 MF_STRING, MF_SEPARATOR, MF_DEFAULT = 0x0, 0x800, 0x1000
 TPM_RIGHTBUTTON, TPM_RETURNCMD, TPM_NONOTIFY = 0x2, 0x100, 0x80
-CMD_OPEN, CMD_QUIT = 1001, 1002
+CMD_OPEN, CMD_QUIT, CMD_EXTRA = 1001, 1002, 1100
 
 
 class TrayIcon:
     def __init__(self, tip: str, icon_path: str | os.PathLike | None,
-                 on_open: Callable[[], None], on_quit: Callable[[], None]) -> None:
+                 on_open: Callable[[], None], on_quit: Callable[[], None],
+                 on_device_change: Callable[[], None] | None = None,
+                 extra_items: list[tuple[str, Callable[[], None]]] | None = None) -> None:
         self.tip = tip[:127]
+        self.on_device_change = on_device_change
+        self.extra_items = list(extra_items or [])
+        self._note: tuple[str, str] | None = None
         self.icon_path = os.fspath(icon_path) if icon_path else ""
         self.on_open, self.on_quit = on_open, on_quit
         self.hwnd = None
@@ -65,6 +76,13 @@ class TrayIcon:
         self._thread.start()
         self.ready.wait(wait)
         return self.ok
+
+    def notify(self, title: str, text: str) -> None:
+        """Show a pop-up note by the tray icon (safe from any thread)."""
+        if AVAILABLE and self.hwnd:
+            import ctypes
+            self._note = (title[:63], text[:255])
+            ctypes.windll.user32.PostMessageW(self.hwnd, WM_NOTE, 0, 0)
 
     def stop(self) -> None:
         """Take the icon out of the tray (safe to call more than once)."""
@@ -171,6 +189,8 @@ class TrayIcon:
         def show_menu(hwnd) -> None:
             menu = user32.CreatePopupMenu()
             user32.AppendMenuW(menu, MF_STRING | MF_DEFAULT, CMD_OPEN, "Open Manifest Studio")
+            for i, (label, _fn) in enumerate(self.extra_items):
+                user32.AppendMenuW(menu, MF_STRING, CMD_EXTRA + i, label)
             user32.AppendMenuW(menu, MF_SEPARATOR, 0, None)
             user32.AppendMenuW(menu, MF_STRING, CMD_QUIT, "Quit")
             pt = POINT()
@@ -184,6 +204,8 @@ class TrayIcon:
                 self._call(self.on_open)
             elif cmd == CMD_QUIT:
                 self._call(self.on_quit)
+            elif CMD_EXTRA <= cmd < CMD_EXTRA + len(self.extra_items):
+                self._call(self.extra_items[cmd - CMD_EXTRA][1])
 
         def wndproc(hwnd, msg, wparam, lparam):
             if msg == WM_TRAY:
@@ -192,6 +214,19 @@ class TrayIcon:
                     self._call(self.on_open)
                 elif event in (WM_RBUTTONUP, WM_CONTEXTMENU):
                     show_menu(hwnd)
+                return 0
+            if msg == WM_DEVICECHANGE:
+                if self.on_device_change:
+                    self._call(self.on_device_change)
+                return 1  # TRUE: never block a device change
+            if msg == WM_NOTE:
+                if self._note:
+                    title, text = self._note
+                    nid.uFlags = NIF_INFO
+                    nid.szInfoTitle, nid.szInfo, nid.dwInfoFlags = title, text, NIIF_INFO
+                    shell32.Shell_NotifyIconW(NIM_MODIFY, ctypes.byref(nid))
+                    nid.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP
+                    nid.szInfo = ""
                 return 0
             if msg == taskbar_created and taskbar_created:
                 add_icon()  # Explorer restarted: put the icon back

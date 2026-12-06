@@ -18,7 +18,7 @@ import sys
 import tkinter as tk
 from tkinter import colorchooser, filedialog, messagebox, simpledialog, ttk
 
-from app import browse, executor, paths, projects
+from app import backup, browse, executor, paths, projects
 from app.projects import MISSING, ProjectStore
 
 from . import theme
@@ -39,6 +39,7 @@ class ExplorerApp:
         self.store = ProjectStore()
         self.settings = browse.load_settings()
         self.settings.setdefault("pinned", [])
+        self.backups = backup.BackupService()  # started by the tray bridge
 
         # what the middle shows: ("folder", path) or ("project", id)
         self.view: tuple[str, str] = ("folder", str(os.path.expanduser("~")))
@@ -88,6 +89,7 @@ class ExplorerApp:
         filem = tk.Menu(bar, tearoff=0)
         filem.add_command(label="New project…", command=self.new_project)
         filem.add_command(label="Pin a folder to Locations…", command=self.pin_folder)
+        filem.add_command(label="Backups…", command=self.open_backups)
         filem.add_separator()
         filem.add_command(label="Exit", command=self.root.destroy)
         bar.add_cascade(label="File", menu=filem)
@@ -730,6 +732,11 @@ class ExplorerApp:
                     self.move_project(p, target)
 
     # ------------------------------------------------------------------
+    def open_backups(self) -> None:
+        from .backups_window import open_backups
+
+        open_backups(self.root, self.backups)
+
     def open_classic(self) -> None:
         from .app_window import FileManagerApp
 
