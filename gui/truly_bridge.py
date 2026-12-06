@@ -4,9 +4,13 @@ Commands from Truly run on the listener's thread against the project files on
 disk; afterwards the window is told to reload, on Tk's own thread, so changes
 show up live when Ian has the app open.
 
-Background mode (``--truly-background``): the window starts minimised to the
-taskbar and never appears on screen by itself.  If Ian opens it, it becomes
-his session and Truly's "please close" is politely refused.
+The app lives in the Windows tray: closing the window hides it there and the
+app keeps running; the tray icon opens it again, and its menu's Quit (or
+File > Exit) really closes the app.
+
+Background mode (``--truly-background``): only the tray icon shows, no window.
+If Ian opens the window, it becomes his session and Truly's "please close" is
+politely refused.
 """
 from __future__ import annotations
 
@@ -14,7 +18,7 @@ import queue
 import threading
 import tkinter as tk
 
-from app import truly
+from app import paths, tray, truly
 
 CHECK_FIRST_S = 60
 CHECK_EVERY_S = 15 * 60
@@ -38,8 +42,14 @@ class TrulyBridge:
             app.store.empty_bin()
         except OSError:
             pass
+        self.tray = tray.TrayIcon("Manifest Studio", paths.ASSETS_DIR / "icon.ico",
+                                  on_open=lambda: self._show_asked(), on_quit=lambda: self.jobs.put("quit"))
+        self.in_tray = self.tray.start()
+        if self.in_tray:
+            root.protocol("WM_DELETE_WINDOW", root.withdraw)  # X hides to the tray
         if background:
-            root.after(0, root.iconify)
+            if not self.in_tray:
+                root.after(0, root.iconify)  # no tray: at least keep it off the screen
             root.bind("<Map>", self._on_map, add="+")
         root.after(200, self._poll)
         if truly.connection_file() is not None:
@@ -99,6 +109,11 @@ class TrulyBridge:
             pass
 
     def _on_destroy(self, event) -> None:
-        if event.widget is self.root and self.listener:
+        if event.widget is not self.root:
+            return
+        if self.in_tray:
+            self.in_tray = False
+            self.tray.stop()
+        if self.listener:
             listener, self.listener = self.listener, None
             threading.Thread(target=listener.stop, daemon=True).start()
