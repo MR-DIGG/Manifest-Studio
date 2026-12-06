@@ -209,7 +209,7 @@ class TrayIcon:
         wc = WNDCLASSW()
         wc.lpfnWndProc = self._wndproc
         wc.hInstance = hinst
-        wc.lpszClassName = f"ManifestStudioTray{os.getpid()}"
+        wc.lpszClassName = f"ManifestStudioTray{os.getpid()}_{id(self):x}"  # one class per icon
         if not user32.RegisterClassW(ctypes.byref(wc)):
             return
         # a hidden top-level window (a message-only window can't receive

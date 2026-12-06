@@ -17,6 +17,8 @@ jobs:
           python-version: "3.12"
 
       - name: Tray, Truly and project checks
+        env:
+          PYTHONIOENCODING: utf-8
         run: |
           python tests/test_tray.py
           python tests/test_truly.py
