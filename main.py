@@ -3,6 +3,8 @@
 Run with:  python main.py
            python main.py --truly-background   (how Truly starts it: minimised,
                                                  no window on screen)
+           python main.py --background         (same; used when it starts
+                                                 with Windows for backups)
 
 Only one copy runs at a time: a second launch asks the running copy to show
 its window and then quits, so two copies never write the same project files.
@@ -52,7 +54,8 @@ def main() -> None:
 
     from app import paths, truly
 
-    background = "--truly-background" in sys.argv[1:]
+    # --background: started with Windows (tray only, backups keep running)
+    background = bool({"--truly-background", "--background"} & set(sys.argv[1:]))
     paths.ensure_data_dirs()
     if truly.running_copy():
         if not background:
@@ -76,7 +79,8 @@ def main() -> None:
         except tk.TclError:
             pass
     app = ExplorerApp(root)
-    TrulyBridge(root, app, background=background)
+    TrulyBridge(root, app, background=background,
+                truly_started="--truly-background" in sys.argv[1:])
     root.mainloop()
 
 

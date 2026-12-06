@@ -18,17 +18,22 @@ import queue
 import threading
 import tkinter as tk
 
-from app import paths, tray, truly
+from app import backup, paths, tray, truly
 
 CHECK_FIRST_S = 60
 CHECK_EVERY_S = 15 * 60
 
 
 class TrulyBridge:
-    def __init__(self, root: tk.Tk, app, background: bool = False) -> None:
+    def __init__(self, root: tk.Tk, app, background: bool = False,
+                 truly_started: bool | None = None) -> None:
         self.root, self.app = root, app
         self.background = background
-        self.ians = not background  # True once Ian has the window open
+        if truly_started is None:
+            truly_started = background
+        # True once Ian has the window open, or when Windows started us for
+        # backups: then Truly's "please close" is refused.
+        self.ians = not truly_started
         self.jobs: queue.Queue[str] = queue.Queue()
         self.listener: truly.Listener | None = None
         self.status = ""
@@ -42,9 +47,14 @@ class TrulyBridge:
             app.store.empty_bin()
         except OSError:
             pass
+        self.backups: backup.BackupService = getattr(app, "backups", None) or backup.BackupService()
         self.tray = tray.TrayIcon("Manifest Studio", paths.ASSETS_DIR / "icon.ico",
-                                  on_open=lambda: self._show_asked(), on_quit=lambda: self.jobs.put("quit"))
+                                  on_open=lambda: self._show_asked(), on_quit=lambda: self.jobs.put("quit"),
+                                  on_device_change=self.backups.poke,
+                                  extra_items=[("Back up now", lambda: self.backups.run_now())])
         self.in_tray = self.tray.start()
+        self.backups.on_done = self._backup_done
+        self.backups.start()
         if self.in_tray:
             root.protocol("WM_DELETE_WINDOW", root.withdraw)  # X hides to the tray
         if background:
@@ -67,6 +77,10 @@ class TrulyBridge:
         self.ians = True  # at once, so a quit arriving before the window shows is refused
         self.jobs.put("show")
         return True, "Showing the window."
+
+    def _backup_done(self, job, result) -> None:  # backup thread
+        if self.in_tray and (result.copied or result.failed):
+            self.tray.notify(f"Backup: {job.name}", result.words())
 
     # ----- Tk thread ------------------------------------------------------
     def _on_map(self, event) -> None:
@@ -111,6 +125,7 @@ class TrulyBridge:
     def _on_destroy(self, event) -> None:
         if event.widget is not self.root:
             return
+        self.backups.stop()
         if self.in_tray:
             self.in_tray = False
             self.tray.stop()
