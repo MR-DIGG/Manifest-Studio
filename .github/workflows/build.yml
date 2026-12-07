@@ -61,6 +61,7 @@ jobs:
         with:
           name: ManifestStudio
           path: dist\ManifestStudio.exe
+          retention-days: 3
 
       - name: Publish as the latest release
         shell: pwsh
